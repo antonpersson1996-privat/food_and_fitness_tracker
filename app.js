@@ -265,13 +265,14 @@ let suggestionCounter = 0;
 async function renderSuggestions(goals, totals) {
   const section = $("#suggestions");
   const kcalLeft = goals ? goals.kcal - totals.kcal : 0;
+  // Räkna upp direkt, så att ett äldre anrop som väntar på rätterna inte ritar över.
+  const myCounter = ++suggestionCounter;
   // Förslag bara för idag, med profil, och när det finns något kvar att äta.
   if (!goals || shownDay !== todayKey() || kcalLeft < 150) {
     section.hidden = true;
     return;
   }
 
-  const myCounter = ++suggestionCounter;
   let dishes;
   try {
     dishes = await loadDishes();
@@ -293,7 +294,6 @@ async function renderSuggestions(goals, totals) {
   });
 
   $("#suggestions-title").textContent = `Förslag till ${meal}`;
-  $("#suggestions-target").textContent = "";
   const list = $("#suggestion-list");
   list.replaceChildren();
   for (const p of picks) {
@@ -327,6 +327,7 @@ async function renderSuggestions(goals, totals) {
 
 // Loggar ett förslag som en portion, med kalorierna för den föreslagna portionsstorleken.
 function logSuggestion(pick, meal) {
+  handleDayChange(); // ifall dygnet slagit om medan appen var öppen
   const name = pick.factor === 1
     ? pick.dish.name
     : `${pick.dish.name} (${formatPortions(pick.factor)})`;
@@ -475,6 +476,9 @@ let searchTimer = null;
 let searchCounter = 0; // så att ett gammalt, långsamt svar inte skriver över ett nyare
 
 function hideFoodResults() {
+  // Stoppa väntande sökningar, så att de inte visar träffar igen efteråt.
+  clearTimeout(searchTimer);
+  searchCounter++;
   $("#food-results").hidden = true;
   $("#food-results").replaceChildren();
 }
@@ -487,8 +491,8 @@ function scheduleFoodSearch() {
 
 async function runFoodSearch() {
   const query = $("#food-form").elements.name.value.trim();
-  const myCounter = ++searchCounter;
   if (query.length < 2) return hideFoodResults();
+  const myCounter = ++searchCounter;
 
   const words = normalize(query).split(" ").filter(Boolean);
   const own = [...knownFoods().values()]
@@ -501,9 +505,13 @@ async function runFoodSearch() {
 
   let slv = [];
   try {
-    slv = (await searchFoodDb(query, 8 - own.length)).map((f) => ({
-      name: f.name, kcal: f.kcal, protein: f.protein ?? 0, source: "Livsmedelsverket",
-    }));
+    const ownNames = new Set(own.map((f) => f.name.toLowerCase()));
+    slv = (await searchFoodDb(query, 8))
+      .filter((f) => !ownNames.has(f.name.toLowerCase())) // visa inte samma mat två gånger
+      .slice(0, 8 - own.length)
+      .map((f) => ({
+        name: f.name, kcal: f.kcal, protein: f.protein ?? 0, source: "Livsmedelsverket",
+      }));
   } catch {
     // Kunde inte ladda databasen (t.ex. utan nät). Då visas bara din egen mat.
   }

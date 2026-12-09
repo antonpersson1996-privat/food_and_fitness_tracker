@@ -38,6 +38,8 @@ function normalize(text) {
   return text
     .toLowerCase()
     .replace(/[éèê]/g, "e")
+    .replace(/[àâ]/g, "a")
+    .replace(/ô/g, "o")
     .replace(/ü/g, "u")
     .replace(/[^a-z0-9åäö]+/g, " ")
     .trim();
@@ -53,7 +55,7 @@ async function searchFoodDb(query, max = 8) {
   if (words.length === 0) return [];
   const foods = await loadFoodDb();
 
-  const hits = foods.filter((f) => f.kcal != null && words.every((w) => f.search.includes(w)));
+  const hits = foods.filter((f) => f.kcal > 0 && words.every((w) => f.search.includes(w)));
   hits.sort((a, b) => {
     const aStart = a.search.startsWith(words[0]) ? 0 : 1;
     const bStart = b.search.startsWith(words[0]) ? 0 : 1;

@@ -11,6 +11,7 @@ https://www.livsmedelsverket.se/om-oss/psidata/livsmedelsdatabasen
 """
 
 import json
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -20,9 +21,16 @@ BASE = "https://dataportal.livsmedelsverket.se/livsmedel/api/v1"
 OUT = Path(__file__).resolve().parent.parent / "data" / "livsmedel.json"
 
 
-def get_json(url):
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return json.load(response)
+def get_json(url, attempts=3):
+    # Försök igen några gånger, så att ett enstaka nätverksfel inte stoppar hela körningen.
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                return json.load(response)
+        except OSError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(2 * (attempt + 1))
 
 
 def nutrients(number):
@@ -32,7 +40,7 @@ def nutrients(number):
     def value(code, unit=None):
         for v in values:
             if v["euroFIRkod"] == code and (unit is None or v["enhet"].lower() == unit):
-                return round(v["varde"], 1)
+                return None if v["varde"] is None else round(v["varde"], 1)
         return None
 
     return value("ENERC", "kcal"), value("PROT"), value("FAT"), value("CHO")

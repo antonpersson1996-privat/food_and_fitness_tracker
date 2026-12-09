@@ -57,20 +57,23 @@ function suggestDishes(dishes, options) {
 
   const scored = dishes
     .filter((d) => d.meals.includes(meal))
-    .filter((d) => !eatenNames.some((n) => n.startsWith(d.name)))
+    .filter((d) => !eatenNames.some((n) => n === d.name || n.startsWith(`${d.name} (`)))
     .map((d) => {
       // Avrunda till närmaste kvarts portion, så det blir lätt att lägga upp.
       const raw = kcalTarget / d.kcal;
       const factor = Math.min(maxFactor, Math.max(0.5, Math.round(raw * 4) / 4));
       const kcal = d.kcal * factor;
       const protein = d.protein * factor;
+      // Även minsta portionen blir för mycket: föreslå inte rätten alls.
+      if (kcal > kcalLeft) return null;
 
       const kcalMiss = Math.abs(kcal - kcalTarget) / kcalTarget;          // 0 = perfekt
       const proteinMiss = proteinTarget > 0
         ? Math.max(0, proteinTarget - protein) / proteinTarget            // 0 = tillräckligt
         : 0;
       return { dish: d, factor, kcal, protein, score: kcalMiss + 0.8 * proteinMiss };
-    });
+    })
+    .filter(Boolean);
 
   scored.sort((a, b) => a.score - b.score);
   return scored.slice(0, 3);

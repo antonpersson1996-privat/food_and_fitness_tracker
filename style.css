@@ -380,10 +380,10 @@ button { font: inherit; cursor: pointer; }
   border: 0;
   background: none;
   color: var(--slate);
-  padding: 10px 14px;
+  padding: 8px 14px;
 }
 .search-results .result:active { background: var(--frost); }
-.search-results .name { white-space: normal; }
+.search-results .name { white-space: normal; font-size: 16px; }
 
 /* ---------- Matförslag ---------- */
 
@@ -399,5 +399,3 @@ button { font: inherit; cursor: pointer; }
   margin-right: 8px;
 }
 #suggestions .name { white-space: normal; }
-.search-results .result { padding: 8px 14px; }
-.search-results .name { font-size: 16px; }
