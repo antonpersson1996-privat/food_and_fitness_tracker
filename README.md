@@ -8,8 +8,8 @@ att lära sig koda, så koden är kommenterad på svenska.
 
 1. **Grunden** (klar i denna version): mål, dagligt kalori- och proteinmål,
    matloggning i gram eller portion, viktlogg.
-2. **Livsmedel**: Livsmedelsverkets databas, streckkodsskanning med mängd,
-   och matförslag utifrån vad du har kvar av dagen.
+2. **Livsmedel**: streckkodsskanning med mängd (klar), Livsmedelsverkets
+   databas och matförslag utifrån vad du har kvar av dagen.
 3. **Hälsodata**: import av export från Apple Health (steg, förbrända kalorier).
 4. **Kvittoskanning**.
 
@@ -20,6 +20,8 @@ att lära sig koda, så koden är kommenterad på svenska.
 | `index.html` | Sidans innehåll och struktur: flikar, formulär, knappar. |
 | `style.css` | Utseendet: färger, avstånd, mobilanpassning, mörkt läge. |
 | `app.js` | Logiken: sparar data, räknar ut mål och ritar upp sidan. |
+| `data-io.js` | Export och import av all data som en JSON-fil. |
+| `barcode.js` | Kameran och streckkodsläsaren, och uppslag i Open Food Facts. |
 | `manifest.webmanifest` | Gör att appen kan installeras på hemskärmen. |
 | `icon.svg`, `icon-180.png` | Appikonen. |
 
@@ -36,10 +38,37 @@ python3 -m http.server 8000
 
 och gå till http://localhost:8000.
 
+## Streckkoder
+
+Tryck **Skanna streckkod** under Logga. Kameran läser koden, och appen hämtar
+namn, kcal och protein per 100 g från [Open Food Facts](https://world.openfoodfacts.org),
+en öppen produktdatabas som vem som helst kan bidra till. Du skriver sedan in
+hur många gram du åt.
+
+- Safari på iPhone har ingen inbyggd streckkodsläsare, så appen laddar
+  biblioteket [barcode-detector](https://www.npmjs.com/package/barcode-detector)
+  första gången du skannar. Det kräver internet.
+- Kameran fungerar bara på https-sidor, alltså på GitHub Pages men inte när
+  du öppnar `index.html` direkt som fil.
+- Saknas varan i databasen fyller du i värdena från förpackningen en gång.
+  Appen kommer ihåg streckkoden och använder dina värden nästa gång.
+- Går kameran inte att använda kan du skriva in numret under streckkoden.
+
+## Export och import
+
+Under Profil → **Din data** finns **Exportera**, som sparar all data (profil,
+matlogg och vikter) som en JSON-fil via dela-menyn i iPhone, till exempel i
+Filer eller iCloud Drive. **Importera** läser tillbaka en sådan fil. Filen
+kontrolleras först, och appen frågar innan den ersätter något.
+
+Filen har fältet `schemaVersion` (just nu 1) som talar om vilket format den
+har. Den går bra att öppna i Claude Code, till exempel för att analysera
+vad du ätit eller rätta många rader på en gång.
+
 ## Var sparas datan?
 
-I webbläsarens `localStorage` på enheten du använder. Inget skickas till
-någon server. Det betyder också att datan i telefonen och datan på datorn
+I webbläsarens `localStorage` på enheten du använder. Det enda som skickas
+iväg är streckkoden när du slår upp en vara i Open Food Facts. Det betyder också att datan i telefonen och datan på datorn
 är separata, och att den försvinner om du rensar webbplatsdata i Safari.
 
 ## Hur målen räknas ut

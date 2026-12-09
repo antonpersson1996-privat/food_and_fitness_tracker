@@ -415,6 +415,8 @@ function handleFoodSubmit(event) {
     name: form.elements.name.value.trim(),
     mode,
   };
+  // Kom ihåg streckkoden, så känner appen igen varan nästa gång den skannas.
+  if (form.elements.barcode.value) food.barcode = form.elements.barcode.value;
 
   if (mode === "gram") {
     food.grams = readNumber(form, "grams");
@@ -440,6 +442,7 @@ function handleFoodSubmit(event) {
   saveState();
 
   form.reset();
+  $("#scan-status").textContent = "";
   form.elements.meal.value = guessMeal();
   updateModeFields();
   renderKnownFoods();
@@ -451,6 +454,91 @@ function handleFoodSubmit(event) {
 function alertInline(message) {
   $("#food-preview").textContent = message;
   $("#food-preview").classList.add("error");
+}
+
+/* ---------- Streckkod ----------
+   Själva kameran och databasen finns i barcode.js. Här kopplar vi ihop
+   dem med formuläret.
+*/
+
+let activeScan = null;
+
+function openScanner() {
+  const dialog = $("#scanner");
+  $("#scanner-message").textContent = "Rikta kameran mot streckkoden.";
+  $("#scanner-message").classList.remove("error");
+  $("#manual-barcode").reset();
+  dialog.showModal();
+
+  activeScan = startScanning($("#scanner-video"));
+  activeScan.done
+    .then((code) => {
+      if (code) handleBarcode(code);
+    })
+    .catch((err) => {
+      // Kameran gick inte att använda. Rutan får vara kvar så att man kan skriva numret.
+      $("#scanner-message").textContent = err.message || "Skannern kunde inte starta. Skriv in numret i stället.";
+      $("#scanner-message").classList.add("error");
+    });
+}
+
+function closeScanner() {
+  if (activeScan) activeScan.stop();
+  activeScan = null;
+  if ($("#scanner").open) $("#scanner").close();
+}
+
+// Har du loggat varan förut (med samma streckkod) använder vi dina egna värden.
+function findFoodByBarcode(code) {
+  for (let i = state.foods.length - 1; i >= 0; i--) {
+    const f = state.foods[i];
+    if (f.barcode === code && f.mode === "gram") return f;
+  }
+  return null;
+}
+
+async function handleBarcode(code) {
+  closeScanner();
+  const form = $("#food-form");
+  const status = $("#scan-status");
+  status.classList.remove("error");
+  form.elements.barcode.value = code;
+  form.elements.mode.value = "gram";
+  updateModeFields();
+
+  const known = findFoodByBarcode(code);
+  if (known) {
+    form.elements.name.value = known.name;
+    form.elements.kcalPer100.value = known.kcalPer100;
+    form.elements.proteinPer100.value = known.proteinPer100;
+    status.textContent = `${known.name}, från det du loggat tidigare. Skriv hur många gram du åt.`;
+    form.elements.grams.focus();
+    updateFoodPreview();
+    return;
+  }
+
+  status.textContent = `Söker efter ${code}…`;
+  try {
+    const product = await lookupProduct(code);
+    if (!product) {
+      status.textContent =
+        "Varan finns inte i Open Food Facts. Fyll i namn och värden från förpackningen, så kommer appen ihåg dem nästa gång.";
+      form.elements.name.focus();
+      return;
+    }
+    form.elements.name.value = product.name;
+    form.elements.kcalPer100.value = product.kcalPer100 ?? "";
+    form.elements.proteinPer100.value = product.proteinPer100 ?? "";
+    const missing = product.kcalPer100 == null || product.proteinPer100 == null;
+    status.textContent = missing
+      ? `${product.name}. Några näringsvärden saknas, fyll i dem från förpackningen.`
+      : `${product.name}. Skriv hur många gram du åt.`;
+    (missing ? form.elements.kcalPer100 : form.elements.grams).focus();
+    updateFoodPreview();
+  } catch (err) {
+    status.textContent = err.message;
+    status.classList.add("error");
+  }
 }
 
 /* ---------- Profil ---------- */
@@ -571,6 +659,66 @@ function handleWeightSubmit(event) {
   renderToday();
 }
 
+/* ---------- Export och import ----------
+   Själva filformatet och kontrollerna finns i data-io.js.
+*/
+
+// "1 matrad" men "2 matrader": väljer rätt form av ordet.
+function count(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function setDataStatus(message, isError = false) {
+  $("#data-status").textContent = message;
+  $("#data-status").classList.toggle("error", isError);
+}
+
+async function handleExport() {
+  const fileName = `kostkoll-${todayKey()}.json`;
+  const result = await deliverExport(buildExport(state), fileName);
+  if (result === "shared") setDataStatus(`Exporterade ${fileName}.`);
+  if (result === "downloaded") setDataStatus(`Laddade ner ${fileName}.`);
+  if (result === "cancelled") setDataStatus("");
+}
+
+async function handleImportFile(event) {
+  const file = event.target.files[0];
+  event.target.value = ""; // så att samma fil kan väljas igen
+  if (!file) return;
+
+  const { problems, state: imported } = parseImport(await file.text());
+  if (problems.length) {
+    setDataStatus(`Importerade inget. ${problems.join(" ")}`, true);
+    return;
+  }
+
+  // Import ersätter allt, så fråga först och visa vad som händer.
+  const ok = window.confirm(
+    `Ersätta din data (${count(state.foods.length, "matrad", "matrader")}, ` +
+      `${count(state.weights.length, "vägning", "vägningar")}) med filens ` +
+      `(${count(imported.foods.length, "matrad", "matrader")}, ` +
+      `${count(imported.weights.length, "vägning", "vägningar")})?`
+  );
+  if (!ok) {
+    setDataStatus("Importerade inget.");
+    return;
+  }
+
+  state = imported;
+  saveState();
+  shownDay = todayKey();
+  if (state.profile) fillProfileForm();
+  else $("#profile-form").reset();
+  renderGoalResult();
+  renderKnownFoods();
+  renderWeights();
+  renderToday();
+  setDataStatus(
+    `Importerade ${count(imported.foods.length, "matrad", "matrader")} och ` +
+      `${count(imported.weights.length, "vägning", "vägningar")}.`
+  );
+}
+
 /* =====================================================================
    START
    Allt nedan körs en gång när sidan laddas: vi kopplar ihop knappar och
@@ -601,6 +749,25 @@ function init() {
     r.addEventListener("change", updateModeFields)
   );
   foodForm.elements.meal.value = guessMeal();
+
+  $("#scan-button").addEventListener("click", openScanner);
+
+  $("#export-button").addEventListener("click", handleExport);
+  $("#import-button").addEventListener("click", () => $("#import-file").click());
+  $("#import-file").addEventListener("change", handleImportFile);
+  $("#scanner-close").addEventListener("click", closeScanner);
+  // Stängs rutan på annat sätt (t.ex. Esc-tangenten) ska kameran också stängas.
+  $("#scanner").addEventListener("close", closeScanner);
+  $("#manual-barcode").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const code = event.target.elements.code.value.replace(/\D/g, ""); // bara siffror
+    if (code.length >= 8) {
+      handleBarcode(code);
+    } else {
+      $("#scanner-message").textContent = "Streckkoden har minst 8 siffror.";
+      $("#scanner-message").classList.add("error");
+    }
+  });
 
   const profileForm = $("#profile-form");
   profileForm.addEventListener("submit", handleProfileSubmit);
