@@ -46,6 +46,11 @@
 
 * { box-sizing: border-box; }
 
+/* "hidden" ska alltid dölja, även element som annars har display: block nedan */
+[hidden] { display: none !important; }
+
+.muted { color: var(--muted); font-size: 15px; }
+
 body {
   margin: 0;
   font-family: var(--font-text);
@@ -355,3 +360,12 @@ button { font: inherit; cursor: pointer; }
 .scanner-message.error { color: var(--lingon); }
 .scanner-manual { margin-bottom: 12px; }
 .scanner-manual input { flex: 1; min-width: 0; }
+
+/* ---------- Export och import ---------- */
+
+.data-help { margin: 0 0 14px; }
+.data-buttons { display: flex; gap: 10px; }
+.data-buttons button { flex: 1; }
+.data-buttons .secondary { background: var(--frost); }
+#data-status:empty { display: none; }
+#data-status { margin: 12px 0 0; }

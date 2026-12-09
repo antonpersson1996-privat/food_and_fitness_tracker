@@ -659,6 +659,66 @@ function handleWeightSubmit(event) {
   renderToday();
 }
 
+/* ---------- Export och import ----------
+   Själva filformatet och kontrollerna finns i data-io.js.
+*/
+
+// "1 matrad" men "2 matrader": väljer rätt form av ordet.
+function count(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function setDataStatus(message, isError = false) {
+  $("#data-status").textContent = message;
+  $("#data-status").classList.toggle("error", isError);
+}
+
+async function handleExport() {
+  const fileName = `kostkoll-${todayKey()}.json`;
+  const result = await deliverExport(buildExport(state), fileName);
+  if (result === "shared") setDataStatus(`Exporterade ${fileName}.`);
+  if (result === "downloaded") setDataStatus(`Laddade ner ${fileName}.`);
+  if (result === "cancelled") setDataStatus("");
+}
+
+async function handleImportFile(event) {
+  const file = event.target.files[0];
+  event.target.value = ""; // så att samma fil kan väljas igen
+  if (!file) return;
+
+  const { problems, state: imported } = parseImport(await file.text());
+  if (problems.length) {
+    setDataStatus(`Importerade inget. ${problems.join(" ")}`, true);
+    return;
+  }
+
+  // Import ersätter allt, så fråga först och visa vad som händer.
+  const ok = window.confirm(
+    `Ersätta din data (${count(state.foods.length, "matrad", "matrader")}, ` +
+      `${count(state.weights.length, "vägning", "vägningar")}) med filens ` +
+      `(${count(imported.foods.length, "matrad", "matrader")}, ` +
+      `${count(imported.weights.length, "vägning", "vägningar")})?`
+  );
+  if (!ok) {
+    setDataStatus("Importerade inget.");
+    return;
+  }
+
+  state = imported;
+  saveState();
+  shownDay = todayKey();
+  if (state.profile) fillProfileForm();
+  else $("#profile-form").reset();
+  renderGoalResult();
+  renderKnownFoods();
+  renderWeights();
+  renderToday();
+  setDataStatus(
+    `Importerade ${count(imported.foods.length, "matrad", "matrader")} och ` +
+      `${count(imported.weights.length, "vägning", "vägningar")}.`
+  );
+}
+
 /* =====================================================================
    START
    Allt nedan körs en gång när sidan laddas: vi kopplar ihop knappar och
@@ -691,6 +751,10 @@ function init() {
   foodForm.elements.meal.value = guessMeal();
 
   $("#scan-button").addEventListener("click", openScanner);
+
+  $("#export-button").addEventListener("click", handleExport);
+  $("#import-button").addEventListener("click", () => $("#import-file").click());
+  $("#import-file").addEventListener("change", handleImportFile);
   $("#scanner-close").addEventListener("click", closeScanner);
   // Stängs rutan på annat sätt (t.ex. Esc-tangenten) ska kameran också stängas.
   $("#scanner").addEventListener("close", closeScanner);

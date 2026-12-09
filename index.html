@@ -196,6 +196,22 @@
         <button type="submit" class="primary">Spara</button>
       </form>
       <ul id="weight-list" class="list"></ul>
+
+      <!-- Spara en kopia av all data som en JSON-fil, eller läs tillbaka en (se data-io.js) -->
+      <h2>Din data</h2>
+      <div class="card">
+        <p class="muted data-help">
+          Allt sparas bara i den här telefonen. Exportera en kopia som fil för att ha en
+          säkerhetskopia, flytta till en annan enhet eller titta på datan i Claude Code.
+        </p>
+        <div class="data-buttons">
+          <button type="button" id="export-button" class="primary">Exportera</button>
+          <button type="button" id="import-button" class="secondary">Importera</button>
+        </div>
+        <!-- Dold filväljare som "Importera" öppnar -->
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+        <p id="data-status" class="preview" aria-live="polite"></p>
+      </div>
     </section>
   </main>
 
@@ -226,6 +242,7 @@
 
   <!-- Skriptet laddas sist, när alla element ovan redan finns på sidan -->
   <script src="barcode.js"></script>
+  <script src="data-io.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

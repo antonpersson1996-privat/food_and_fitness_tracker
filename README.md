@@ -20,6 +20,7 @@ att lära sig koda, så koden är kommenterad på svenska.
 | `index.html` | Sidans innehåll och struktur: flikar, formulär, knappar. |
 | `style.css` | Utseendet: färger, avstånd, mobilanpassning, mörkt läge. |
 | `app.js` | Logiken: sparar data, räknar ut mål och ritar upp sidan. |
+| `data-io.js` | Export och import av all data som en JSON-fil. |
 | `barcode.js` | Kameran och streckkodsläsaren, och uppslag i Open Food Facts. |
 | `manifest.webmanifest` | Gör att appen kan installeras på hemskärmen. |
 | `icon.svg`, `icon-180.png` | Appikonen. |
@@ -52,6 +53,17 @@ hur många gram du åt.
 - Saknas varan i databasen fyller du i värdena från förpackningen en gång.
   Appen kommer ihåg streckkoden och använder dina värden nästa gång.
 - Går kameran inte att använda kan du skriva in numret under streckkoden.
+
+## Export och import
+
+Under Profil → **Din data** finns **Exportera**, som sparar all data (profil,
+matlogg och vikter) som en JSON-fil via dela-menyn i iPhone, till exempel i
+Filer eller iCloud Drive. **Importera** läser tillbaka en sådan fil. Filen
+kontrolleras först, och appen frågar innan den ersätter något.
+
+Filen har fältet `schemaVersion` (just nu 1) som talar om vilket format den
+har. Den går bra att öppna i Claude Code, till exempel för att analysera
+vad du ätit eller rätta många rader på en gång.
 
 ## Var sparas datan?
 
