@@ -79,9 +79,10 @@ function formatDayLabel(key) {
   if (key === todayKey()) return "Idag";
   if (key === shiftDateKey(todayKey(), -1)) return "Igår";
   const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("sv-SE", {
+  const text = new Date(y, m - 1, d).toLocaleDateString("sv-SE", {
     weekday: "long", day: "numeric", month: "short",
   });
+  return text[0].toUpperCase() + text.slice(1); // "måndag" → "Måndag"
 }
 
 /* =====================================================================
@@ -184,12 +185,14 @@ function renderToday() {
 
   if (goals) {
     const left = goals.kcal - Math.round(totals.kcal);
-    $("#kcal-left").textContent = left >= 0 ? `${left} kcal kvar` : `${-left} kcal över målet`;
-    setBar($("#kcal-bar"), totals.kcal, goals.kcal);
-    setBar($("#protein-bar"), totals.protein, goals.protein, false);
+    $("#kcal-left-number").textContent = Math.abs(left);
+    $("#kcal-left").textContent = left >= 0 ? "kcal kvar idag" : "kcal över målet";
+    setScale(totals.kcal / goals.kcal);
+    setBar($("#protein-bar"), totals.protein, goals.protein);
   } else {
-    $("#kcal-left").textContent = "";
-    setBar($("#kcal-bar"), 0, 1);
+    $("#kcal-left-number").textContent = "–";
+    $("#kcal-left").textContent = "Fyll i profilen för att få ett mål";
+    setScale(0);
     setBar($("#protein-bar"), 0, 1);
   }
 
@@ -205,41 +208,75 @@ function renderToday() {
     const items = foodsToday.filter((f) => f.meal === meal);
     if (items.length === 0) continue;
 
-    const section = document.createElement("div");
-    section.className = "meal";
-    const mealKcal = Math.round(items.reduce((s, f) => s + f.kcal, 0));
+    const section = document.createElement("section");
+    const head = document.createElement("div");
+    head.className = "meal-head";
     const h3 = document.createElement("h3");
-    h3.textContent = meal + " ";
-    const span = document.createElement("span");
-    span.textContent = `${mealKcal} kcal`;
-    h3.append(span);
+    h3.textContent = meal;
+    const sum = document.createElement("span");
+    sum.className = "amount";
+    sum.textContent = `${Math.round(items.reduce((s, f) => s + f.kcal, 0))} kcal`;
+    head.append(h3, sum);
 
     const ul = document.createElement("ul");
     ul.className = "list";
     for (const f of items) {
-      const detail = f.mode === "gram" ? `${f.grams} g · ` : "portion · ";
+      const size = f.mode === "gram" ? `${f.grams} g` : "Portion";
       ul.append(
-        makeListItem(
-          f.name,
-          `${detail}${Math.round(f.kcal)} kcal · ${Math.round(f.protein)} g protein`,
-          () => deleteFood(f.id)
-        )
+        makeListItem({
+          name: f.name,
+          detail: `${size}, ${Math.round(f.protein)} g protein`,
+          amount: `${Math.round(f.kcal)} kcal`,
+          onDelete: () => deleteFood(f.id),
+        })
       );
     }
-    section.append(h3, ul);
+    section.append(head, ul);
     container.append(section);
   }
 }
 
-// Sätt bredden på en stapel. Röd om man gått över (gäller inte protein).
-function setBar(el, value, goal, warnIfOver = true) {
-  const pct = Math.min(100, (value / goal) * 100);
-  el.style.width = `${pct}%`;
-  el.classList.toggle("over", warnIfOver && value > goal);
+/*
+  Flytta vågens visare och fyll bågen. "ratio" är hur stor del av målet
+  man ätit: 0 = inget, 1 = precis målet. Över 1 stannar visaren vid slutet
+  och allt blir rött.
+*/
+function setScale(ratio) {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const angle = -90 + clamped * 180;
+  $("#scale-needle").style.transform = `rotate(${angle}deg)`;
+  // Mellanrummet är 200 (mer än hela bågen) så att strecket inte upprepas.
+  $("#scale-fill").style.strokeDasharray = `${clamped * 100} 200`;
+  // Ett streck med längden 0 ritas ändå som en prick med runda ändar, så dölj det.
+  $("#scale-fill").style.visibility = clamped > 0 ? "visible" : "hidden";
+  $(".scale").classList.toggle("over", ratio > 1);
 }
 
-// Bygger en rad i en lista: namn, detaljtext och en ta-bort-knapp.
-function makeListItem(name, detail, onDelete) {
+// Rita vågens skalstreck en gång: ett streck var 5:e procent, längre var 25:e.
+function drawScaleTicks() {
+  const g = $("#scale-ticks");
+  const ns = "http://www.w3.org/2000/svg"; // SVG-element behöver sitt eget "namespace"
+  for (let pct = 0; pct <= 100; pct += 5) {
+    const rad = Math.PI - (pct / 100) * Math.PI; // från vänster (180°) till höger (0°)
+    const major = pct % 25 === 0;
+    const r1 = 92, r2 = major ? 102 : 98;
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", 110 + r1 * Math.cos(rad));
+    line.setAttribute("y1", 110 - r1 * Math.sin(rad));
+    line.setAttribute("x2", 110 + r2 * Math.cos(rad));
+    line.setAttribute("y2", 110 - r2 * Math.sin(rad));
+    if (major) line.classList.add("major");
+    g.append(line);
+  }
+}
+
+// Sätt bredden på en stapel (används för protein).
+function setBar(el, value, goal) {
+  el.style.width = `${Math.min(100, (value / goal) * 100)}%`;
+}
+
+// Bygger en rad i en lista: namn, detaljtext, ett värde till höger och en ta-bort-knapp.
+function makeListItem({ name, detail, amount, onDelete }) {
   const li = document.createElement("li");
   const info = document.createElement("div");
   info.className = "info";
@@ -251,6 +288,10 @@ function makeListItem(name, detail, onDelete) {
   detailEl.textContent = detail;
   info.append(nameEl, detailEl);
 
+  const amountEl = document.createElement("span");
+  amountEl.className = "amount";
+  amountEl.textContent = amount;
+
   const del = document.createElement("button");
   del.type = "button";
   del.className = "delete";
@@ -258,7 +299,7 @@ function makeListItem(name, detail, onDelete) {
   del.textContent = "✕";
   del.addEventListener("click", onDelete);
 
-  li.append(info, del);
+  li.append(info, amountEl, del);
   return li;
 }
 
@@ -291,6 +332,7 @@ function updateModeFields() {
 // Visa direkt hur mycket det blir, medan man skriver.
 function updateFoodPreview() {
   const form = $("#food-form");
+  $("#food-preview").classList.remove("error");
   if (form.elements.mode.value !== "gram") {
     $("#food-preview").textContent = "";
     return;
@@ -302,7 +344,7 @@ function updateFoodPreview() {
     proteinPer100: readNumber(form, "proteinPer100"),
   });
   $("#food-preview").textContent =
-    v.kcal > 0 ? `= ${Math.round(v.kcal)} kcal och ${Math.round(v.protein)} g protein` : "";
+    v.kcal > 0 ? `Blir ${Math.round(v.kcal)} kcal och ${Math.round(v.protein)} g protein` : "";
 }
 
 /*
@@ -383,8 +425,10 @@ function handleFoodSubmit(event) {
   showView("view-today");
 }
 
+// Visa ett felmeddelande under formuläret, i rött.
 function alertInline(message) {
   $("#food-preview").textContent = message;
+  $("#food-preview").classList.add("error");
 }
 
 /* ---------- Profil ---------- */
@@ -400,10 +444,23 @@ function fillProfileForm() {
 
 function renderGoalResult() {
   const goals = calcGoals(state.profile);
-  $("#goal-result").textContent = goals
-    ? `Grundförbränning ${goals.bmr} kcal · underhåll ${goals.maintenance} kcal · ` +
-      `ditt mål: ${goals.kcal} kcal och ${goals.protein} g protein per dag`
-    : "";
+  const dl = $("#goal-result");
+  dl.replaceChildren();
+  if (!goals) return;
+  const rows = [
+    ["Grundförbränning", `${goals.bmr} kcal`],
+    ["Underhållsbehov", `${goals.maintenance} kcal`],
+    ["Ditt dagliga mål", `${goals.kcal} kcal, ${goals.protein} g protein`],
+  ];
+  for (const [label, value] of rows) {
+    const row = document.createElement("div");
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    row.append(dt, dd);
+    dl.append(row);
+  }
 }
 
 function handleProfileSubmit(event) {
@@ -432,12 +489,17 @@ function renderWeights() {
   sorted.forEach((w, i) => {
     const prev = sorted[i + 1];
     const diff = prev ? w.kg - prev.kg : 0;
-    const diffText = prev ? ` (${diff > 0 ? "+" : ""}${diff.toFixed(1)} kg)` : "";
+    const diffText = prev ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)} kg sedan förra` : "Första vägningen";
     list.append(
-      makeListItem(`${w.kg.toFixed(1)} kg${diffText}`, formatDayLabel(w.date), () => {
-        state.weights = state.weights.filter((x) => x !== w);
-        saveState();
-        renderWeights();
+      makeListItem({
+        name: formatDayLabel(w.date),
+        detail: diffText,
+        amount: `${w.kg.toFixed(1)} kg`,
+        onDelete: () => {
+          state.weights = state.weights.filter((x) => x !== w);
+          saveState();
+          renderWeights();
+        },
       })
     );
   });
@@ -475,9 +537,11 @@ function handleWeightSubmit(event) {
    ===================================================================== */
 
 function init() {
-  document.querySelectorAll(".tabbar button").forEach((btn) =>
+  // Alla knappar med data-view byter flik: flikfältet och "Logga mat" när dagen är tom.
+  document.querySelectorAll("button[data-view]").forEach((btn) =>
     btn.addEventListener("click", () => showView(btn.dataset.view))
   );
+  drawScaleTicks();
 
   $("#prev-day").addEventListener("click", () => {
     shownDay = shiftDateKey(shownDay, -1);
