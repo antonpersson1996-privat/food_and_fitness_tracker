@@ -369,3 +369,33 @@ button { font: inherit; cursor: pointer; }
 .data-buttons .secondary { background: var(--frost); }
 #data-status:empty { display: none; }
 #data-status { margin: 12px 0 0; }
+
+/* ---------- Sökträffar ---------- */
+
+.search-results { margin: -6px 0 14px; border: 1px solid var(--line); }
+.search-results li { padding: 0; min-height: 0; }
+.search-results .result {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--slate);
+  padding: 8px 14px;
+}
+.search-results .result:active { background: var(--frost); }
+.search-results .name { white-space: normal; font-size: 16px; }
+
+/* ---------- Matförslag ---------- */
+
+#suggestions .list { border: 1px dashed var(--spruce); }
+.list .add {
+  border: 0;
+  border-radius: 8px;
+  background: var(--spruce);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 12px;
+  margin-right: 8px;
+}
+#suggestions .name { white-space: normal; }

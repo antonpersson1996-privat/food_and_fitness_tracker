@@ -1,0 +1,31 @@
+# Hämtar Livsmedelsverkets databas med tools/hamta-livsmedel.py och sparar
+# resultatet i data/livsmedel.json på samma gren ("commit").
+# Starta den för hand under fliken Actions på GitHub när du vill uppdatera datan.
+name: Hämta livsmedelsdata
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/hamta-livsmedel.py
+      - .github/workflows/hamta-livsmedel.yml
+
+permissions:
+  contents: write   # behövs för att få spara den nya filen i repot
+
+jobs:
+  hamta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/hamta-livsmedel.py
+      - name: Spara filen om den ändrats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/livsmedel.json
+          git diff --cached --quiet || git commit -m "Uppdatera livsmedelsdata från Livsmedelsverket"
+          git push

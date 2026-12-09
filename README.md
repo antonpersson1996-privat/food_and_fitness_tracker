@@ -8,8 +8,8 @@ att lära sig koda, så koden är kommenterad på svenska.
 
 1. **Grunden** (klar i denna version): mål, dagligt kalori- och proteinmål,
    matloggning i gram eller portion, viktlogg.
-2. **Livsmedel**: streckkodsskanning med mängd (klar), Livsmedelsverkets
-   databas och matförslag utifrån vad du har kvar av dagen.
+2. **Livsmedel** (klar): streckkodsskanning med mängd, sökning i
+   Livsmedelsverkets databas och matförslag utifrån vad du har kvar av dagen.
 3. **Hälsodata**: import av export från Apple Health (steg, förbrända kalorier).
 4. **Kvittoskanning**.
 
@@ -21,6 +21,12 @@ att lära sig koda, så koden är kommenterad på svenska.
 | `style.css` | Utseendet: färger, avstånd, mobilanpassning, mörkt läge. |
 | `app.js` | Logiken: sparar data, räknar ut mål och ritar upp sidan. |
 | `data-io.js` | Export och import av all data som en JSON-fil. |
+| `food-db.js` | Sökning i Livsmedelsverkets livsmedelsdatabas. |
+| `suggestions.js` | Matförslag som passar dagens kvarvarande kalorier och protein. |
+| `data/livsmedel.json` | 2 606 livsmedel från Livsmedelsverket: kcal, protein, fett, kolhydrater per 100 g. |
+| `data/ratter.json` | Appens maträtter, uträknade från ingredienserna. |
+| `tools/hamta-livsmedel.py` | Hämtar Livsmedelsverkets databas till `data/livsmedel.json`. |
+| `tools/bygg-ratter.py` | Räknar ut rätternas kalorier och protein. Lägg till egna rätter här. |
 | `barcode.js` | Kameran och streckkodsläsaren, och uppslag i Open Food Facts. |
 | `manifest.webmanifest` | Gör att appen kan installeras på hemskärmen. |
 | `icon.svg`, `icon-180.png` | Appikonen. |
@@ -37,6 +43,24 @@ python3 -m http.server 8000
 ```
 
 och gå till http://localhost:8000.
+
+## Sök livsmedel och matförslag
+
+När du skriver i "Vad åt du?" visas träffar: först mat du loggat förut,
+sedan Livsmedelsverkets databas. Ett tryck fyller i kcal och protein per
+100 g, och du skriver bara in hur många gram du åt.
+
+Under vågen på Idag visas förslag till nästa måltid. Appen delar det du
+har kvar av dagens kalorier på måltiderna som är kvar, räknar ut hur stor
+portion av varje rätt som passar och föredrar rätter med mycket protein.
+"Logga" lägger in rätten direkt.
+
+Livsmedelsdatan uppdateras genom att köra GitHub Action **Hämta
+livsmedelsdata** under fliken Actions. Den kör `tools/hamta-livsmedel.py`
+och sparar resultatet i repot. Efter det kör du `python3 tools/bygg-ratter.py`
+för att räkna om rätterna.
+
+Källa: [Livsmedelsverkets livsmedelsdatabas](https://www.livsmedelsverket.se/om-oss/psidata/livsmedelsdatabasen), licens CC BY 4.0.
 
 ## Streckkoder
 

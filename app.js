@@ -254,6 +254,94 @@ function renderToday() {
     section.append(head, ul);
     container.append(section);
   }
+
+  renderSuggestions(goals, totals);
+}
+
+/* ---------- Matförslag ---------- */
+
+let suggestionCounter = 0;
+
+async function renderSuggestions(goals, totals) {
+  const section = $("#suggestions");
+  const kcalLeft = goals ? goals.kcal - totals.kcal : 0;
+  // Räkna upp direkt, så att ett äldre anrop som väntar på rätterna inte ritar över.
+  const myCounter = ++suggestionCounter;
+  // Förslag bara för idag, med profil, och när det finns något kvar att äta.
+  if (!goals || shownDay !== todayKey() || kcalLeft < 150) {
+    section.hidden = true;
+    return;
+  }
+
+  let dishes;
+  try {
+    dishes = await loadDishes();
+  } catch {
+    section.hidden = true; // utan rätter (t.ex. inget nät första gången) visas inget
+    return;
+  }
+  if (myCounter !== suggestionCounter) return;
+
+  const meal = guessMeal();
+  const mealsLeft = meal === "mellanmål" ? 1 : mealsLeftToday(new Date().getHours());
+  const picks = suggestDishes(dishes, {
+    kcalLeft,
+    proteinLeft: goals.protein - totals.protein,
+    mealsLeft,
+    meal,
+    goal: state.profile.goal,
+    eatenNames: state.foods.filter((f) => f.date === shownDay).map((f) => f.name),
+  });
+
+  $("#suggestions-title").textContent = `Förslag till ${meal}`;
+  const list = $("#suggestion-list");
+  list.replaceChildren();
+  for (const p of picks) {
+    const li = document.createElement("li");
+    const info = document.createElement("div");
+    info.className = "info";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.dish.name;
+    const detail = document.createElement("span");
+    detail.className = "detail";
+    detail.textContent = `${formatPortions(p.factor)}, ${Math.round(p.protein)} g protein`;
+    info.append(name, detail);
+
+    const amount = document.createElement("span");
+    amount.className = "amount";
+    amount.textContent = `${Math.round(p.kcal)} kcal`;
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "add";
+    add.textContent = "Logga";
+    add.setAttribute("aria-label", `Logga ${p.dish.name}`);
+    add.addEventListener("click", () => logSuggestion(p, meal));
+
+    li.append(info, amount, add);
+    list.append(li);
+  }
+  section.hidden = picks.length === 0;
+}
+
+// Loggar ett förslag som en portion, med kalorierna för den föreslagna portionsstorleken.
+function logSuggestion(pick, meal) {
+  handleDayChange(); // ifall dygnet slagit om medan appen var öppen
+  const name = pick.factor === 1
+    ? pick.dish.name
+    : `${pick.dish.name} (${formatPortions(pick.factor)})`;
+  state.foods.push({
+    id: makeId(),
+    date: todayKey(),
+    meal,
+    name,
+    mode: "portion",
+    kcal: Math.round(pick.kcal),
+    protein: Math.round(pick.protein * 10) / 10,
+  });
+  saveState();
+  renderToday();
 }
 
 /*
@@ -369,8 +457,7 @@ function updateFoodPreview() {
 
 /*
   "Kända livsmedel": allt du loggat i gram sparas med sina värden per 100 g.
-  Skriver du samma namn igen fylls värdena i automatiskt. Det är en
-  enkel förberedelse inför steg 2, då vi hämtar värden från databaser.
+  Skriver du samma namn igen fylls värdena i automatiskt.
 */
 function knownFoods() {
   const byName = new Map();
@@ -380,14 +467,89 @@ function knownFoods() {
   return byName;
 }
 
-function renderKnownFoods() {
-  const list = $("#known-foods");
-  list.replaceChildren();
-  for (const f of knownFoods().values()) {
-    const opt = document.createElement("option");
-    opt.value = f.name;
-    list.append(opt);
+/* ---------- Sök livsmedel ----------
+   Medan du skriver i "Vad åt du?" visas träffar: först mat du loggat
+   förut, sedan Livsmedelsverkets databas. Ett tryck fyller i värdena.
+*/
+
+let searchTimer = null;
+let searchCounter = 0; // så att ett gammalt, långsamt svar inte skriver över ett nyare
+
+function hideFoodResults() {
+  // Stoppa väntande sökningar, så att de inte visar träffar igen efteråt.
+  clearTimeout(searchTimer);
+  searchCounter++;
+  $("#food-results").hidden = true;
+  $("#food-results").replaceChildren();
+}
+
+function scheduleFoodSearch() {
+  clearTimeout(searchTimer);
+  // Vänta tills man slutat skriva en kort stund, så vi inte söker på varje bokstav.
+  searchTimer = setTimeout(runFoodSearch, 150);
+}
+
+async function runFoodSearch() {
+  const query = $("#food-form").elements.name.value.trim();
+  if (query.length < 2) return hideFoodResults();
+  const myCounter = ++searchCounter;
+
+  const words = normalize(query).split(" ").filter(Boolean);
+  const own = [...knownFoods().values()]
+    .filter((f) => words.every((w) => normalize(f.name).includes(w)))
+    .slice(0, 3)
+    .map((f) => ({
+      name: f.name, kcal: f.kcalPer100, protein: f.proteinPer100,
+      barcode: f.barcode, source: "Loggad förut",
+    }));
+
+  let slv = [];
+  try {
+    const ownNames = new Set(own.map((f) => f.name.toLowerCase()));
+    slv = (await searchFoodDb(query, 8))
+      .filter((f) => !ownNames.has(f.name.toLowerCase())) // visa inte samma mat två gånger
+      .slice(0, 8 - own.length)
+      .map((f) => ({
+        name: f.name, kcal: f.kcal, protein: f.protein ?? 0, source: "Livsmedelsverket",
+      }));
+  } catch {
+    // Kunde inte ladda databasen (t.ex. utan nät). Då visas bara din egen mat.
   }
+  if (myCounter !== searchCounter) return; // en nyare sökning har hunnit starta
+
+  const results = [...own, ...slv];
+  const list = $("#food-results");
+  list.replaceChildren();
+  for (const r of results) {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "result";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = r.name;
+    const detail = document.createElement("span");
+    detail.className = "detail";
+    detail.textContent =
+      `${Math.round(r.kcal)} kcal, ${String(Math.round(r.protein * 10) / 10).replace(".", ",")} g protein per 100 g (${r.source})`;
+    btn.append(name, detail);
+    btn.addEventListener("click", () => chooseFood(r));
+    li.append(btn);
+    list.append(li);
+  }
+  list.hidden = results.length === 0;
+}
+
+function chooseFood(food) {
+  const form = $("#food-form");
+  form.elements.name.value = food.name;
+  form.elements.mode.value = "gram";
+  form.elements.kcalPer100.value = food.kcal;
+  form.elements.proteinPer100.value = Math.round(food.protein * 10) / 10;
+  form.elements.barcode.value = food.barcode || "";
+  hideFoodResults();
+  updateModeFields();
+  form.elements.grams.focus();
 }
 
 function autofillFromKnown() {
@@ -445,7 +607,7 @@ function handleFoodSubmit(event) {
   $("#scan-status").textContent = "";
   form.elements.meal.value = guessMeal();
   updateModeFields();
-  renderKnownFoods();
+  hideFoodResults();
   renderToday();
   showView("view-today");
 }
@@ -710,7 +872,7 @@ async function handleImportFile(event) {
   if (state.profile) fillProfileForm();
   else $("#profile-form").reset();
   renderGoalResult();
-  renderKnownFoods();
+  hideFoodResults();
   renderWeights();
   renderToday();
   setDataStatus(
@@ -745,6 +907,7 @@ function init() {
   foodForm.addEventListener("submit", handleFoodSubmit);
   foodForm.addEventListener("input", updateFoodPreview);
   foodForm.elements.name.addEventListener("change", autofillFromKnown);
+  foodForm.elements.name.addEventListener("input", scheduleFoodSearch);
   foodForm.querySelectorAll('input[name="mode"]').forEach((r) =>
     r.addEventListener("change", updateModeFields)
   );
@@ -781,7 +944,7 @@ function init() {
 
   fillProfileForm();
   renderGoalResult();
-  renderKnownFoods();
+  hideFoodResults();
   renderWeights();
   renderToday();
 

@@ -73,6 +73,14 @@
         </div>
       </dl>
 
+      <!-- Förslag på rätter som passar det du har kvar idag (se suggestions.js) -->
+      <section id="suggestions" hidden>
+        <div class="meal-head">
+          <h3 id="suggestions-title">Förslag</h3>
+        </div>
+        <ul id="suggestion-list" class="list"></ul>
+      </section>
+
       <div id="meal-list"></div>
       <div id="empty-day" class="empty">
         <p>Inget loggat den här dagen än.</p>
@@ -91,10 +99,10 @@
         <input type="hidden" name="barcode">
 
         <label>Vad åt du?
-          <!-- "list" kopplar fältet till en lista med tidigare loggad mat -->
-          <input name="name" list="known-foods" required placeholder="t.ex. Havregryn">
+          <input name="name" required placeholder="Sök, t.ex. havregryn" autocomplete="off">
         </label>
-        <datalist id="known-foods"></datalist>
+        <!-- Sökträffar: din egen mat först, sedan Livsmedelsverkets databas (se food-db.js) -->
+        <ul id="food-results" class="list search-results" hidden></ul>
 
         <label>Måltid
           <select name="meal">
@@ -243,6 +251,8 @@
   <!-- Skriptet laddas sist, när alla element ovan redan finns på sidan -->
   <script src="barcode.js"></script>
   <script src="data-io.js"></script>
+  <script src="food-db.js"></script>
+  <script src="suggestions.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
