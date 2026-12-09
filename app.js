@@ -147,6 +147,24 @@ const $ = (selector) => document.querySelector(selector);
 
 // Vilken dag som visas på "Idag"-fliken (kan bläddras bakåt).
 let shownDay = todayKey();
+// Vilket datum som var "idag" senast vi kollade, så att vi märker när dygnet slår om.
+let lastTodayKey = shownDay;
+
+/*
+  En hemskärmsapp kan ligga öppen i bakgrunden över natten. När man öppnar den
+  igen på morgonen ska "Idag" verkligen vara idag, annars loggas frukosten på gårdagen.
+*/
+function handleDayChange() {
+  const today = todayKey();
+  if (today === lastTodayKey) return;
+  if (shownDay === lastTodayKey) shownDay = today;
+  const weightForm = $("#weight-form");
+  if (weightForm.elements.date.value === lastTodayKey) weightForm.elements.date.value = today;
+  weightForm.elements.date.max = today;
+  lastTodayKey = today;
+  renderToday();
+  renderWeights(); // "Idag"/"Igår" i viktlistan
+}
 
 // Läs ett tal ur ett formulärfält. Tomt fält ger 0. Tillåter "2,5" med komma.
 function readNumber(form, name) {
@@ -186,7 +204,9 @@ function renderToday() {
   if (goals) {
     const left = goals.kcal - Math.round(totals.kcal);
     $("#kcal-left-number").textContent = Math.abs(left);
-    $("#kcal-left").textContent = left >= 0 ? "kcal kvar idag" : "kcal över målet";
+    $("#kcal-left").textContent = left >= 0
+      ? (shownDay === todayKey() ? "kcal kvar idag" : "kcal kvar den dagen")
+      : "kcal över målet";
     setScale(totals.kcal / goals.kcal);
     setBar($("#protein-bar"), totals.protein, goals.protein);
   } else {
@@ -383,6 +403,8 @@ function autofillFromKnown() {
 function handleFoodSubmit(event) {
   // Hindra webbläsaren från att ladda om sidan, vilket är standard för formulär.
   event.preventDefault();
+  handleDayChange(); // ifall dygnet slagit om medan appen var öppen
+
   const form = event.target;
   const mode = form.elements.mode.value;
 
@@ -398,15 +420,15 @@ function handleFoodSubmit(event) {
     food.grams = readNumber(form, "grams");
     food.kcalPer100 = readNumber(form, "kcalPer100");
     food.proteinPer100 = readNumber(form, "proteinPer100");
-    if (food.grams <= 0 || food.kcalPer100 <= 0) {
-      alertInline("Fyll i mängd och kcal per 100 g.");
+    if (food.grams <= 0 || food.kcalPer100 <= 0 || food.proteinPer100 < 0) {
+      alertInline("Fyll i mängd och kcal per 100 g (inga negativa tal).");
       return;
     }
   } else {
     food.kcal = readNumber(form, "kcal");
     food.protein = readNumber(form, "protein");
-    if (food.kcal <= 0) {
-      alertInline("Fyll i hur många kcal portionen var.");
+    if (food.kcal <= 0 || food.protein < 0) {
+      alertInline("Fyll i hur många kcal portionen var (inga negativa tal).");
       return;
     }
   }
@@ -466,6 +488,15 @@ function renderGoalResult() {
 function handleProfileSubmit(event) {
   event.preventDefault();
   const form = event.target;
+  // Textfält kontrolleras inte av webbläsaren (min/max gäller bara type="number"),
+  // så vi kollar själva att talen är rimliga innan de används i formlerna.
+  const limits = { age: [10, 110], height: [100, 250], weight: [30, 300] };
+  for (const [name, [min, max]] of Object.entries(limits)) {
+    const field = form.elements[name];
+    const n = readNumber(form, name);
+    field.setCustomValidity(n >= min && n <= max ? "" : `Ange ett värde mellan ${min} och ${max}.`);
+  }
+  if (!form.reportValidity()) return;
   state.profile = {
     sex: form.elements.sex.value,
     age: readNumber(form, "age"),
@@ -488,7 +519,8 @@ function renderWeights() {
   const sorted = [...state.weights].sort((a, b) => b.date.localeCompare(a.date));
   sorted.forEach((w, i) => {
     const prev = sorted[i + 1];
-    const diff = prev ? w.kg - prev.kg : 0;
+    // Avrunda först, så att en liten skillnad inte visas som "-0.0" eller "+0.0".
+    const diff = prev ? Math.round((w.kg - prev.kg) * 10) / 10 : 0;
     const diffText = prev ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)} kg sedan förra` : "Första vägningen";
     list.append(
       makeListItem({
@@ -497,6 +529,13 @@ function renderWeights() {
         amount: `${w.kg.toFixed(1)} kg`,
         onDelete: () => {
           state.weights = state.weights.filter((x) => x !== w);
+          // Tog vi bort den senaste vägningen? Låt profilen följa med till den näst senaste.
+          if (i === 0 && prev && state.profile && state.profile.weight === w.kg) {
+            state.profile.weight = prev.kg;
+            fillProfileForm();
+            renderGoalResult();
+            renderToday();
+          }
           saveState();
           renderWeights();
         },
@@ -510,7 +549,9 @@ function handleWeightSubmit(event) {
   const form = event.target;
   const date = form.elements.date.value;
   const kg = readNumber(form, "kg");
-  if (!date || kg <= 0) return;
+  form.elements.kg.setCustomValidity(kg >= 30 && kg <= 300 ? "" : "Ange vikten i kg, t.ex. 72,5.");
+  form.elements.date.setCustomValidity(date && date <= todayKey() ? "" : "Välj ett datum som inte är i framtiden.");
+  if (!form.reportValidity()) return;
 
   // En vägning per dag: ersätt om det redan finns en.
   state.weights = state.weights.filter((w) => w.date !== date);
@@ -561,15 +602,25 @@ function init() {
   );
   foodForm.elements.meal.value = guessMeal();
 
-  $("#profile-form").addEventListener("submit", handleProfileSubmit);
-  $("#weight-form").addEventListener("submit", handleWeightSubmit);
-  $("#weight-form").elements.date.value = todayKey();
+  const profileForm = $("#profile-form");
+  profileForm.addEventListener("submit", handleProfileSubmit);
+  // Ta bort ett gammalt felmeddelande så fort man börjar rätta fältet.
+  profileForm.addEventListener("input", (e) => e.target.setCustomValidity?.(""));
+  const weightForm = $("#weight-form");
+  weightForm.addEventListener("submit", handleWeightSubmit);
+  weightForm.addEventListener("input", (e) => e.target.setCustomValidity?.(""));
+  weightForm.elements.date.value = todayKey();
+  weightForm.elements.date.max = todayKey();
 
   fillProfileForm();
   renderGoalResult();
   renderKnownFoods();
   renderWeights();
   renderToday();
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") handleDayChange();
+  });
 
   // Utan profil är det första man behöver göra att fylla i den.
   if (!state.profile) showView("view-profile");
