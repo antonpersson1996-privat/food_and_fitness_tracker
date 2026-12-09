@@ -1,0 +1,338 @@
+{
+  "source": "Uträknat från Livsmedelsverkets livsmedelsdatabas (CC BY 4.0)",
+  "dishes": [
+    {
+      "name": "Havregrynsgröt med mjölk och banan",
+      "meals": [
+        "frukost"
+      ],
+      "kcal": 440,
+      "protein": 14.0,
+      "ingredients": [
+        "60 g Havregryn fullkorn",
+        "200 g Mjölk fett 3% berikad",
+        "100 g Banan"
+      ]
+    },
+    {
+      "name": "Kvarg med blåbär och müsli",
+      "meals": [
+        "frukost",
+        "mellanmål"
+      ],
+      "kcal": 349,
+      "protein": 28.9,
+      "ingredients": [
+        "250 g Kvarg naturell fett 0,2%",
+        "100 g Blåbär frysvara",
+        "40 g Frukostflingor müsli fullkorn m. bär"
+      ]
+    },
+    {
+      "name": "Ägg, rågbröd och filmjölk",
+      "meals": [
+        "frukost"
+      ],
+      "kcal": 474,
+      "protein": 27.7,
+      "ingredients": [
+        "120 g Ägg kokt",
+        "70 g Bröd fullkorn råg fibrer ca 7%",
+        "5 g Smör fett 80%",
+        "200 g Filmjölk fett 3% berikad"
+      ]
+    },
+    {
+      "name": "Yoghurt med müsli och äpple",
+      "meals": [
+        "frukost",
+        "mellanmål"
+      ],
+      "kcal": 395,
+      "protein": 12.8,
+      "ingredients": [
+        "250 g Yoghurt naturell fett 3% berikad",
+        "50 g Frukostflingor müsli fullkorn m. bär",
+        "150 g Äpple m. skal"
+      ]
+    },
+    {
+      "name": "Äggröra med knäckebröd och tomat",
+      "meals": [
+        "frukost",
+        "lunch"
+      ],
+      "kcal": 479,
+      "protein": 27.4,
+      "ingredients": [
+        "150 g Äggröra",
+        "30 g Hårt bröd fullkorn råg fibrer ca 14% typ rutknäcke",
+        "20 g Ost hårdost fett 17%",
+        "100 g Tomat"
+      ]
+    },
+    {
+      "name": "Kyckling med ris och broccoli",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 498,
+      "protein": 43.6,
+      "ingredients": [
+        "150 g Kyckling bröstfilé färsk stekt u. skinn",
+        "200 g Ris jasmin kokt m. salt",
+        "150 g Broccoli",
+        "5 g Rapsolja"
+      ]
+    },
+    {
+      "name": "Lax med potatis och grönsaker",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 587,
+      "protein": 38.3,
+      "ingredients": [
+        "150 g Lax odlad Norge fjordlax rå",
+        "250 g Potatis kokt u. salt",
+        "100 g Broccoli",
+        "80 g Morot"
+      ]
+    },
+    {
+      "name": "Spagetti och köttfärssås",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 611,
+      "protein": 36.8,
+      "ingredients": [
+        "250 g Köttfärssås nöt",
+        "200 g Pasta kokt m. salt",
+        "15 g Ost hårdost fett 17%"
+      ]
+    },
+    {
+      "name": "Tacos med nötfärs",
+      "meals": [
+        "middag"
+      ],
+      "kcal": 612,
+      "protein": 36.0,
+      "ingredients": [
+        "120 g Nöt färs stekt tacokryddad",
+        "80 g Bröd vitt vetetortilla",
+        "80 g Tomat",
+        "50 g Gurka",
+        "30 g Gräddfil fett 12%",
+        "20 g Ost hårdost fett 26%"
+      ]
+    },
+    {
+      "name": "Torsk med potatismos och morötter",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 429,
+      "protein": 46.8,
+      "ingredients": [
+        "160 g Torsk stekt",
+        "250 g Potatismos hemlagad",
+        "100 g Morot"
+      ]
+    },
+    {
+      "name": "Fläskfilé med ugnsrostad sötpotatis",
+      "meals": [
+        "middag"
+      ],
+      "kcal": 530,
+      "protein": 45.4,
+      "ingredients": [
+        "150 g Gris fläskfilé skiva stekt",
+        "250 g Sötpotatis ugnsstekt m. olja salt",
+        "120 g Broccoli"
+      ]
+    },
+    {
+      "name": "Linsgryta med ris",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 495,
+      "protein": 21.4,
+      "ingredients": [
+        "200 g Röda linser konserv. u. lag",
+        "150 g Ris jasmin kokt m. salt",
+        "50 g Spenat färsk",
+        "50 g Lök gul",
+        "10 g Rapsolja",
+        "50 g Yoghurt naturell fett 3% berikad"
+      ]
+    },
+    {
+      "name": "Kycklingwok med nudlar",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 517,
+      "protein": 43.4,
+      "ingredients": [
+        "130 g Kyckling bröstfilé färsk stekt u. skinn",
+        "200 g Nudlar äggnudlar kokta m. salt",
+        "200 g Wokgrönsaker Asiatiska wokade m. rapsolja",
+        "15 g Sojasås"
+      ]
+    },
+    {
+      "name": "Pastasallad med tonfisk och kikärtor",
+      "meals": [
+        "lunch"
+      ],
+      "kcal": 498,
+      "protein": 34.4,
+      "ingredients": [
+        "80 g Tonfisk i olja konserv. avrunnen",
+        "150 g Pasta kokt m. salt",
+        "80 g Kikärtor konserv. u. lag",
+        "80 g Tomat",
+        "80 g Gurka",
+        "50 g Paprika röd"
+      ]
+    },
+    {
+      "name": "Halloumi med bulgur och rotfrukter",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 656,
+      "protein": 30.5,
+      "ingredients": [
+        "80 g Ost halloumi stekt eller grillad",
+        "200 g Bulgur kokt u. salt fullkorn",
+        "150 g Ugnsrostade grönsaker rotfrukter",
+        "30 g Hummus kikärtsröra"
+      ]
+    },
+    {
+      "name": "Falukorv med makaroner",
+      "meals": [
+        "middag"
+      ],
+      "kcal": 530,
+      "protein": 20.4,
+      "ingredients": [
+        "120 g Korv falukorv ugnsstekt",
+        "200 g Pasta kokt m. salt",
+        "50 g Gurka"
+      ]
+    },
+    {
+      "name": "Pannbiff med potatis och lingon",
+      "meals": [
+        "middag"
+      ],
+      "kcal": 499,
+      "protein": 27.6,
+      "ingredients": [
+        "150 g Pannbiff blandfärs stekt",
+        "200 g Potatis kokt u. salt",
+        "20 g Lingonsylt",
+        "50 g Gurka"
+      ]
+    },
+    {
+      "name": "Burrito bowl med kyckling och bönor",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 558,
+      "protein": 37.9,
+      "ingredients": [
+        "100 g Kyckling bröstfilé färsk stekt u. skinn",
+        "100 g Svarta bönor konserv. u. lag",
+        "150 g Ris jasmin kokt m. salt",
+        "50 g Avokado",
+        "50 g Majskolv kokt",
+        "50 g Tomatsalsa kall"
+      ]
+    },
+    {
+      "name": "Tofuwok med ris",
+      "meals": [
+        "lunch",
+        "middag"
+      ],
+      "kcal": 416,
+      "protein": 20.7,
+      "ingredients": [
+        "200 g Tofu fast",
+        "150 g Ris jasmin kokt m. salt",
+        "200 g Wokgrönsaker Asiatiska wokade m. rapsolja",
+        "15 g Sojasås"
+      ]
+    },
+    {
+      "name": "Kalkonmacka med ost",
+      "meals": [
+        "lunch",
+        "mellanmål"
+      ],
+      "kcal": 331,
+      "protein": 28.6,
+      "ingredients": [
+        "80 g Bröd fullkorn råg fibrer ca 7%",
+        "60 g Kalkon rökt",
+        "20 g Ost hårdost fett 17%",
+        "50 g Tomat",
+        "30 g Gurka"
+      ]
+    },
+    {
+      "name": "Banan med jordnötssmör",
+      "meals": [
+        "mellanmål"
+      ],
+      "kcal": 237,
+      "protein": 5.8,
+      "ingredients": [
+        "120 g Banan",
+        "20 g Jordnötssmör"
+      ]
+    },
+    {
+      "name": "Kvarg med blåbär",
+      "meals": [
+        "mellanmål"
+      ],
+      "kcal": 162,
+      "protein": 20.4,
+      "ingredients": [
+        "200 g Kvarg naturell fett 0,2%",
+        "80 g Blåbär frysvara"
+      ]
+    },
+    {
+      "name": "Kokta ägg och knäckebröd",
+      "meals": [
+        "mellanmål",
+        "frukost"
+      ],
+      "kcal": 273,
+      "protein": 16.6,
+      "ingredients": [
+        "120 g Ägg kokt",
+        "20 g Hårt bröd fullkorn råg fibrer ca 14% typ rutknäcke",
+        "5 g Smör fett 80%"
+      ]
+    }
+  ]
+}
