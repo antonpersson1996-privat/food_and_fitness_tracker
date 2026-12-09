@@ -309,3 +309,49 @@ button { font: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------- Streckkod ---------- */
+
+.scan-button {
+  width: 100%;
+  min-height: 50px;
+  margin-bottom: 8px;
+  border: 2px dashed var(--spruce);   /* streckad kant, som en streckkod att fylla i */
+  border-radius: 12px;
+  background: transparent;
+  color: var(--spruce);
+  font-weight: 600;
+}
+#scan-status:empty { display: none; }
+
+.scanner {
+  width: min(100vw - 32px, 480px);
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--slate);
+}
+.scanner::backdrop { background: rgba(20, 27, 30, 0.7); }
+
+.scanner-view {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+}
+.scanner-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* En ram i mitten som visar var streckkoden ska hamna */
+.scanner-frame {
+  position: absolute;
+  left: 10%; right: 10%;
+  top: 38%; height: 24%;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 10px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+}
+.scanner-message { margin: 12px 0; color: var(--muted); font-size: 15px; }
+.scanner-message.error { color: var(--lingon); }
+.scanner-manual { margin-bottom: 12px; }
+.scanner-manual input { flex: 1; min-width: 0; }

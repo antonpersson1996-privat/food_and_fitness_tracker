@@ -84,6 +84,12 @@
     <section id="view-log" class="view" hidden>
       <h2>Logga mat</h2>
       <form id="food-form" class="card" autocomplete="off">
+        <!-- Streckkoden: öppnar kameran (se barcode.js) och fyller i värdena åt dig -->
+        <button type="button" id="scan-button" class="scan-button">Skanna streckkod</button>
+        <p id="scan-status" class="preview" aria-live="polite"></p>
+        <!-- Dolt fält som kommer ihåg streckkoden tills maten sparas -->
+        <input type="hidden" name="barcode">
+
         <label>Vad åt du?
           <!-- "list" kopplar fältet till en lista med tidigare loggad mat -->
           <input name="name" list="known-foods" required placeholder="t.ex. Havregryn">
@@ -193,6 +199,24 @@
     </section>
   </main>
 
+  <!--
+    Skannern. <dialog> är ett inbyggt HTML-element för rutor som lägger sig
+    över sidan. playsinline och muted behövs för att iPhone ska visa kameran
+    i sidan i stället för i helskärm.
+  -->
+  <dialog id="scanner" class="scanner">
+    <div class="scanner-view">
+      <video id="scanner-video" playsinline muted></video>
+      <div class="scanner-frame" aria-hidden="true"></div>
+    </div>
+    <p id="scanner-message" class="scanner-message">Rikta kameran mot streckkoden.</p>
+    <form id="manual-barcode" class="row-form scanner-manual">
+      <input name="code" type="text" inputmode="numeric" placeholder="Eller skriv in numret" aria-label="Streckkodens nummer">
+      <button type="submit" class="secondary">Sök</button>
+    </form>
+    <button type="button" id="scanner-close" class="primary">Avbryt</button>
+  </dialog>
+
   <!-- Flikfältet längst ner, som i en vanlig mobilapp -->
   <nav class="tabbar">
     <button type="button" data-view="view-today" class="active">Idag</button>
@@ -201,6 +225,7 @@
   </nav>
 
   <!-- Skriptet laddas sist, när alla element ovan redan finns på sidan -->
+  <script src="barcode.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
