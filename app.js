@@ -1,0 +1,514 @@
+/*
+  app.js är appens "hjärna". Här finns tre delar:
+
+  1. DATA      – hur vi sparar och läser profil, mat och vikt i telefonen.
+  2. BERÄKNING – formlerna för kaloribehov och protein.
+  3. GRÄNSSNITT – kod som läser formulären och ritar upp sidan.
+
+  Tips när du läser: börja längst ner i filen (init), där allt startar,
+  och följ sedan funktionerna uppåt.
+*/
+
+// "use strict" gör att webbläsaren säger ifrån om vissa vanliga misstag.
+"use strict";
+
+/* =====================================================================
+   1. DATA
+   ===================================================================== */
+
+// Nyckeln som allt sparas under i webbläsarens lagring (localStorage).
+// "v1" gör det lätt att byta format senare utan att blanda ihop gammal data.
+const STORAGE_KEY = "kostkoll-v1";
+
+// Så här ser datan ut när ingenting är sparat än.
+const emptyState = {
+  profile: null, // { sex, age, height, weight, activity, goal }
+  foods: [],     // en rad per sak du ätit
+  weights: [],   // { date, kg }
+};
+
+// localStorage kan bara spara text, så vi gör om objektet till JSON-text
+// när vi sparar (JSON.stringify) och tillbaka till objekt när vi läser (JSON.parse).
+function loadState() {
+  const text = localStorage.getItem(STORAGE_KEY);
+  if (!text) return structuredClone(emptyState);
+  try {
+    return { ...structuredClone(emptyState), ...JSON.parse(text) };
+  } catch {
+    // Om texten av någon anledning är trasig börjar vi om hellre än att krascha.
+    return structuredClone(emptyState);
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+// "state" är hela appens minne medan den är öppen.
+let state = loadState();
+
+// Ett enkelt unikt id, så att vi kan ta bort rätt rad senare.
+function makeId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+/* =====================================================================
+   DATUM-HJÄLP
+   Vi sparar datum som text "ÅÅÅÅ-MM-DD" i telefonens lokala tid.
+   (toISOString() skulle ge UTC-tid, och då hamnar sena middagar på fel dag.)
+   ===================================================================== */
+
+function toDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function todayKey() {
+  return toDateKey(new Date());
+}
+
+// Flytta ett datum ett antal dagar framåt (positivt) eller bakåt (negativt).
+function shiftDateKey(key, days) {
+  const [y, m, d] = key.split("-").map(Number);
+  return toDateKey(new Date(y, m - 1, d + days));
+}
+
+function formatDayLabel(key) {
+  if (key === todayKey()) return "Idag";
+  if (key === shiftDateKey(todayKey(), -1)) return "Igår";
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("sv-SE", {
+    weekday: "long", day: "numeric", month: "short",
+  });
+}
+
+/* =====================================================================
+   2. BERÄKNING
+   ===================================================================== */
+
+/*
+  Grundförbränning (BMR) enligt Mifflin–St Jeor, en vanlig och ganska
+  träffsäker formel. Det är vad kroppen gör av med i vila under ett dygn.
+    Man:    10 × vikt + 6,25 × längd − 5 × ålder + 5
+    Kvinna: 10 × vikt + 6,25 × längd − 5 × ålder − 161
+*/
+function calcBmr(p) {
+  const base = 10 * p.weight + 6.25 * p.height - 5 * p.age;
+  return p.sex === "kvinna" ? base - 161 : base + 5;
+}
+
+// Hur mycket vi lägger till eller drar ifrån beroende på mål.
+// −500 kcal/dag ger ungefär −0,5 kg i veckan. +300 ger en lugn uppgång.
+const GOAL_ADJUSTMENT = { lose: -500, maintain: 0, gain: 300 };
+
+// Proteinmål i gram per kilo kroppsvikt. Högre när man går ner,
+// för att behålla musklerna.
+const PROTEIN_PER_KG = { lose: 2.0, maintain: 1.6, gain: 1.8 };
+
+function calcGoals(p) {
+  if (!p) return null;
+  const bmr = calcBmr(p);
+  const maintenance = bmr * Number(p.activity); // totalt behov inklusive rörelse
+  const kcal = Math.round(maintenance + GOAL_ADJUSTMENT[p.goal]);
+  const protein = Math.round(p.weight * PROTEIN_PER_KG[p.goal]);
+  return { bmr: Math.round(bmr), maintenance: Math.round(maintenance), kcal, protein };
+}
+
+// Räkna ut kcal och protein för en matrad, beroende på hur den loggades.
+function calcFoodValues(f) {
+  if (f.mode === "gram") {
+    return {
+      kcal: (f.grams * f.kcalPer100) / 100,
+      protein: (f.grams * f.proteinPer100) / 100,
+    };
+  }
+  return { kcal: f.kcal, protein: f.protein };
+}
+
+// Summera allt som ätits en viss dag.
+function totalsForDay(dateKey) {
+  return state.foods
+    .filter((f) => f.date === dateKey)
+    .reduce(
+      (sum, f) => ({ kcal: sum.kcal + f.kcal, protein: sum.protein + f.protein }),
+      { kcal: 0, protein: 0 }
+    );
+}
+
+/* =====================================================================
+   3. GRÄNSSNITT
+   ===================================================================== */
+
+// En kort hjälpfunktion: $("#id") hämtar ett element från sidan.
+const $ = (selector) => document.querySelector(selector);
+
+// Vilken dag som visas på "Idag"-fliken (kan bläddras bakåt).
+let shownDay = todayKey();
+
+// Läs ett tal ur ett formulärfält. Tomt fält ger 0. Tillåter "2,5" med komma.
+function readNumber(form, name) {
+  const raw = String(form.elements[name].value).replace(",", ".");
+  const n = parseFloat(raw);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/* ---------- Flikar ---------- */
+
+function showView(viewId) {
+  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== viewId));
+  document.querySelectorAll(".tabbar button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === viewId)
+  );
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Idag-vyn ---------- */
+
+const MEAL_ORDER = ["frukost", "lunch", "middag", "mellanmål"];
+
+function renderToday() {
+  $("#day-label").textContent = formatDayLabel(shownDay);
+  // Man kan inte bläddra in i framtiden.
+  $("#next-day").disabled = shownDay >= todayKey();
+
+  const goals = calcGoals(state.profile);
+  const totals = totalsForDay(shownDay);
+  $("#no-profile").hidden = Boolean(goals);
+
+  $("#kcal-eaten").textContent = Math.round(totals.kcal);
+  $("#protein-eaten").textContent = Math.round(totals.protein);
+  $("#kcal-goal").textContent = goals ? goals.kcal : "–";
+  $("#protein-goal").textContent = goals ? goals.protein : "–";
+
+  if (goals) {
+    const left = goals.kcal - Math.round(totals.kcal);
+    $("#kcal-left").textContent = left >= 0 ? `${left} kcal kvar` : `${-left} kcal över målet`;
+    setBar($("#kcal-bar"), totals.kcal, goals.kcal);
+    setBar($("#protein-bar"), totals.protein, goals.protein, false);
+  } else {
+    $("#kcal-left").textContent = "";
+    setBar($("#kcal-bar"), 0, 1);
+    setBar($("#protein-bar"), 0, 1);
+  }
+
+  // Rita upp måltiderna. Vi bygger elementen med createElement och
+  // textContent i stället för att klistra in HTML-text. Då kan ett matnamn
+  // aldrig råka tolkas som kod.
+  const container = $("#meal-list");
+  container.replaceChildren();
+  const foodsToday = state.foods.filter((f) => f.date === shownDay);
+  $("#empty-day").hidden = foodsToday.length > 0;
+
+  for (const meal of MEAL_ORDER) {
+    const items = foodsToday.filter((f) => f.meal === meal);
+    if (items.length === 0) continue;
+
+    const section = document.createElement("div");
+    section.className = "meal";
+    const mealKcal = Math.round(items.reduce((s, f) => s + f.kcal, 0));
+    const h3 = document.createElement("h3");
+    h3.textContent = meal + " ";
+    const span = document.createElement("span");
+    span.textContent = `${mealKcal} kcal`;
+    h3.append(span);
+
+    const ul = document.createElement("ul");
+    ul.className = "list";
+    for (const f of items) {
+      const detail = f.mode === "gram" ? `${f.grams} g · ` : "portion · ";
+      ul.append(
+        makeListItem(
+          f.name,
+          `${detail}${Math.round(f.kcal)} kcal · ${Math.round(f.protein)} g protein`,
+          () => deleteFood(f.id)
+        )
+      );
+    }
+    section.append(h3, ul);
+    container.append(section);
+  }
+}
+
+// Sätt bredden på en stapel. Röd om man gått över (gäller inte protein).
+function setBar(el, value, goal, warnIfOver = true) {
+  const pct = Math.min(100, (value / goal) * 100);
+  el.style.width = `${pct}%`;
+  el.classList.toggle("over", warnIfOver && value > goal);
+}
+
+// Bygger en rad i en lista: namn, detaljtext och en ta-bort-knapp.
+function makeListItem(name, detail, onDelete) {
+  const li = document.createElement("li");
+  const info = document.createElement("div");
+  info.className = "info";
+  const nameEl = document.createElement("span");
+  nameEl.className = "name";
+  nameEl.textContent = name;
+  const detailEl = document.createElement("span");
+  detailEl.className = "detail";
+  detailEl.textContent = detail;
+  info.append(nameEl, detailEl);
+
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "delete";
+  del.setAttribute("aria-label", `Ta bort ${name}`);
+  del.textContent = "✕";
+  del.addEventListener("click", onDelete);
+
+  li.append(info, del);
+  return li;
+}
+
+function deleteFood(id) {
+  state.foods = state.foods.filter((f) => f.id !== id);
+  saveState();
+  renderToday();
+}
+
+/* ---------- Logga mat ---------- */
+
+// Gissa måltid utifrån klockan, så att man oftast slipper välja.
+function guessMeal() {
+  const h = new Date().getHours();
+  if (h < 10) return "frukost";
+  if (h < 14) return "lunch";
+  if (h >= 17 && h < 21) return "middag";
+  return "mellanmål";
+}
+
+// Visa rätt fält beroende på om man valt "Gram" eller "Portion".
+function updateModeFields() {
+  const form = $("#food-form");
+  const mode = form.elements.mode.value;
+  $("#gram-fields").hidden = mode !== "gram";
+  $("#portion-fields").hidden = mode !== "portion";
+  updateFoodPreview();
+}
+
+// Visa direkt hur mycket det blir, medan man skriver.
+function updateFoodPreview() {
+  const form = $("#food-form");
+  if (form.elements.mode.value !== "gram") {
+    $("#food-preview").textContent = "";
+    return;
+  }
+  const v = calcFoodValues({
+    mode: "gram",
+    grams: readNumber(form, "grams"),
+    kcalPer100: readNumber(form, "kcalPer100"),
+    proteinPer100: readNumber(form, "proteinPer100"),
+  });
+  $("#food-preview").textContent =
+    v.kcal > 0 ? `= ${Math.round(v.kcal)} kcal och ${Math.round(v.protein)} g protein` : "";
+}
+
+/*
+  "Kända livsmedel": allt du loggat i gram sparas med sina värden per 100 g.
+  Skriver du samma namn igen fylls värdena i automatiskt. Det är en
+  enkel förberedelse inför steg 2, då vi hämtar värden från databaser.
+*/
+function knownFoods() {
+  const byName = new Map();
+  for (const f of state.foods) {
+    if (f.mode === "gram") byName.set(f.name.toLowerCase(), f);
+  }
+  return byName;
+}
+
+function renderKnownFoods() {
+  const list = $("#known-foods");
+  list.replaceChildren();
+  for (const f of knownFoods().values()) {
+    const opt = document.createElement("option");
+    opt.value = f.name;
+    list.append(opt);
+  }
+}
+
+function autofillFromKnown() {
+  const form = $("#food-form");
+  const match = knownFoods().get(form.elements.name.value.trim().toLowerCase());
+  if (!match) return;
+  form.elements.mode.value = "gram";
+  form.elements.kcalPer100.value = match.kcalPer100;
+  form.elements.proteinPer100.value = match.proteinPer100;
+  updateModeFields();
+}
+
+function handleFoodSubmit(event) {
+  // Hindra webbläsaren från att ladda om sidan, vilket är standard för formulär.
+  event.preventDefault();
+  const form = event.target;
+  const mode = form.elements.mode.value;
+
+  const food = {
+    id: makeId(),
+    date: shownDay, // loggar på dagen som visas, så du kan efterregistrera igår
+    meal: form.elements.meal.value,
+    name: form.elements.name.value.trim(),
+    mode,
+  };
+
+  if (mode === "gram") {
+    food.grams = readNumber(form, "grams");
+    food.kcalPer100 = readNumber(form, "kcalPer100");
+    food.proteinPer100 = readNumber(form, "proteinPer100");
+    if (food.grams <= 0 || food.kcalPer100 <= 0) {
+      alertInline("Fyll i mängd och kcal per 100 g.");
+      return;
+    }
+  } else {
+    food.kcal = readNumber(form, "kcal");
+    food.protein = readNumber(form, "protein");
+    if (food.kcal <= 0) {
+      alertInline("Fyll i hur många kcal portionen var.");
+      return;
+    }
+  }
+
+  // Räkna ut och spara totalen direkt på raden, så går resten av appen snabbt.
+  Object.assign(food, calcFoodValues(food));
+
+  state.foods.push(food);
+  saveState();
+
+  form.reset();
+  form.elements.meal.value = guessMeal();
+  updateModeFields();
+  renderKnownFoods();
+  renderToday();
+  showView("view-today");
+}
+
+function alertInline(message) {
+  $("#food-preview").textContent = message;
+}
+
+/* ---------- Profil ---------- */
+
+function fillProfileForm() {
+  const p = state.profile;
+  if (!p) return;
+  const form = $("#profile-form");
+  for (const key of ["sex", "age", "height", "weight", "activity", "goal"]) {
+    form.elements[key].value = p[key];
+  }
+}
+
+function renderGoalResult() {
+  const goals = calcGoals(state.profile);
+  $("#goal-result").textContent = goals
+    ? `Grundförbränning ${goals.bmr} kcal · underhåll ${goals.maintenance} kcal · ` +
+      `ditt mål: ${goals.kcal} kcal och ${goals.protein} g protein per dag`
+    : "";
+}
+
+function handleProfileSubmit(event) {
+  event.preventDefault();
+  const form = event.target;
+  state.profile = {
+    sex: form.elements.sex.value,
+    age: readNumber(form, "age"),
+    height: readNumber(form, "height"),
+    weight: readNumber(form, "weight"),
+    activity: form.elements.activity.value,
+    goal: form.elements.goal.value,
+  };
+  saveState();
+  renderGoalResult();
+  renderToday();
+}
+
+/* ---------- Vikt ---------- */
+
+function renderWeights() {
+  const list = $("#weight-list");
+  list.replaceChildren();
+  // Senaste först. localeCompare sorterar text, och ÅÅÅÅ-MM-DD sorteras rätt som text.
+  const sorted = [...state.weights].sort((a, b) => b.date.localeCompare(a.date));
+  sorted.forEach((w, i) => {
+    const prev = sorted[i + 1];
+    const diff = prev ? w.kg - prev.kg : 0;
+    const diffText = prev ? ` (${diff > 0 ? "+" : ""}${diff.toFixed(1)} kg)` : "";
+    list.append(
+      makeListItem(`${w.kg.toFixed(1)} kg${diffText}`, formatDayLabel(w.date), () => {
+        state.weights = state.weights.filter((x) => x !== w);
+        saveState();
+        renderWeights();
+      })
+    );
+  });
+}
+
+function handleWeightSubmit(event) {
+  event.preventDefault();
+  const form = event.target;
+  const date = form.elements.date.value;
+  const kg = readNumber(form, "kg");
+  if (!date || kg <= 0) return;
+
+  // En vägning per dag: ersätt om det redan finns en.
+  state.weights = state.weights.filter((w) => w.date !== date);
+  state.weights.push({ date, kg });
+
+  // Senaste vikten uppdaterar profilen, så att kalorimålet följer med.
+  const latest = [...state.weights].sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (state.profile && latest.date === date) {
+    state.profile.weight = kg;
+    fillProfileForm();
+    renderGoalResult();
+  }
+
+  saveState();
+  form.elements.kg.value = "";
+  renderWeights();
+  renderToday();
+}
+
+/* =====================================================================
+   START
+   Allt nedan körs en gång när sidan laddas: vi kopplar ihop knappar och
+   formulär med funktionerna ovan ("event listeners") och ritar upp sidan.
+   ===================================================================== */
+
+function init() {
+  document.querySelectorAll(".tabbar button").forEach((btn) =>
+    btn.addEventListener("click", () => showView(btn.dataset.view))
+  );
+
+  $("#prev-day").addEventListener("click", () => {
+    shownDay = shiftDateKey(shownDay, -1);
+    renderToday();
+  });
+  $("#next-day").addEventListener("click", () => {
+    if (shownDay < todayKey()) shownDay = shiftDateKey(shownDay, 1);
+    renderToday();
+  });
+
+  const foodForm = $("#food-form");
+  foodForm.addEventListener("submit", handleFoodSubmit);
+  foodForm.addEventListener("input", updateFoodPreview);
+  foodForm.elements.name.addEventListener("change", autofillFromKnown);
+  foodForm.querySelectorAll('input[name="mode"]').forEach((r) =>
+    r.addEventListener("change", updateModeFields)
+  );
+  foodForm.elements.meal.value = guessMeal();
+
+  $("#profile-form").addEventListener("submit", handleProfileSubmit);
+  $("#weight-form").addEventListener("submit", handleWeightSubmit);
+  $("#weight-form").elements.date.value = todayKey();
+
+  fillProfileForm();
+  renderGoalResult();
+  renderKnownFoods();
+  renderWeights();
+  renderToday();
+
+  // Utan profil är det första man behöver göra att fylla i den.
+  if (!state.profile) showView("view-profile");
+}
+
+init();

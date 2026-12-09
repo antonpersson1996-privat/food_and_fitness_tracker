@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<!--
+  index.html är "skelettet" i appen: den beskriver VAD som finns på sidan
+  (rubriker, formulär, knappar). Utseendet bestäms i style.css och
+  beteendet (vad som händer när man klickar) i app.js.
+-->
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <!-- Gör att sidan skalas rätt på mobil i stället för att visas som en liten datorsida -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kostkoll</title>
+
+  <!-- Gör att appen kan läggas på hemskärmen i iPhone och öppnas i helskärm -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kostkoll">
+  <meta name="theme-color" content="#1f7a5c">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Kostkoll</h1>
+  </header>
+
+  <main>
+    <!-- ============ VY 1: IDAG ============ -->
+    <section id="view-today" class="view">
+      <div class="day-nav">
+        <button type="button" id="prev-day" aria-label="Föregående dag">‹</button>
+        <h2 id="day-label">Idag</h2>
+        <button type="button" id="next-day" aria-label="Nästa dag">›</button>
+      </div>
+
+      <!-- Visas bara om profilen inte är ifylld än -->
+      <p id="no-profile" class="notice" hidden>
+        Fyll i din profil först, så räknar appen ut ditt dagliga mål.
+      </p>
+
+      <div class="card summary">
+        <div class="metric">
+          <span class="metric-label">Kalorier</span>
+          <span class="metric-value"><span id="kcal-eaten">0</span> / <span id="kcal-goal">–</span> kcal</span>
+          <div class="bar"><div id="kcal-bar" class="bar-fill"></div></div>
+          <span id="kcal-left" class="metric-sub"></span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Protein</span>
+          <span class="metric-value"><span id="protein-eaten">0</span> / <span id="protein-goal">–</span> g</span>
+          <div class="bar"><div id="protein-bar" class="bar-fill protein"></div></div>
+        </div>
+      </div>
+
+      <div id="meal-list"></div>
+      <p id="empty-day" class="muted">Inget loggat den här dagen än.</p>
+    </section>
+
+    <!-- ============ VY 2: LOGGA MAT ============ -->
+    <section id="view-log" class="view" hidden>
+      <h2>Logga mat</h2>
+      <form id="food-form" class="card" autocomplete="off">
+        <label>Vad åt du?
+          <!-- "list" kopplar fältet till en lista med tidigare loggad mat -->
+          <input name="name" list="known-foods" required placeholder="t.ex. Havregryn">
+        </label>
+        <datalist id="known-foods"></datalist>
+
+        <label>Måltid
+          <select name="meal">
+            <option value="frukost">Frukost</option>
+            <option value="lunch">Lunch</option>
+            <option value="middag">Middag</option>
+            <option value="mellanmål">Mellanmål</option>
+          </select>
+        </label>
+
+        <!-- Decimalfälten är type="text" med inputmode="decimal": då får iPhone ett sifferbord
+       med kommatecken, och app.js gör om "2,5" till 2.5 själv. -->
+
+        <!-- Två sätt att logga: väga exakt, eller uppskatta en portion -->
+        <fieldset class="toggle">
+          <legend>Hur vill du logga?</legend>
+          <label><input type="radio" name="mode" value="gram" checked> Gram</label>
+          <label><input type="radio" name="mode" value="portion"> Portion</label>
+        </fieldset>
+
+        <div id="gram-fields">
+          <label>Mängd (g)
+            <input name="grams" type="text" inputmode="decimal" min="0" step="any" placeholder="t.ex. 60">
+          </label>
+          <div class="row">
+            <label>kcal per 100 g
+              <input name="kcalPer100" type="text" inputmode="decimal" min="0" step="any" placeholder="t.ex. 370">
+            </label>
+            <label>Protein per 100 g
+              <input name="proteinPer100" type="text" inputmode="decimal" min="0" step="any" placeholder="t.ex. 13">
+            </label>
+          </div>
+        </div>
+
+        <div id="portion-fields" hidden>
+          <div class="row">
+            <label>kcal totalt
+              <input name="kcal" type="text" inputmode="decimal" min="0" step="any" placeholder="t.ex. 650">
+            </label>
+            <label>Protein totalt (g)
+              <input name="protein" type="text" inputmode="decimal" min="0" step="any" placeholder="t.ex. 25">
+            </label>
+          </div>
+        </div>
+
+        <p id="food-preview" class="muted"></p>
+        <button type="submit" class="primary">Lägg till</button>
+      </form>
+    </section>
+
+    <!-- ============ VY 3: PROFIL OCH VIKT ============ -->
+    <section id="view-profile" class="view" hidden>
+      <h2>Profil och mål</h2>
+      <form id="profile-form" class="card">
+        <fieldset class="toggle">
+          <legend>Kön (påverkar grundförbränningen)</legend>
+          <label><input type="radio" name="sex" value="man" checked> Man</label>
+          <label><input type="radio" name="sex" value="kvinna"> Kvinna</label>
+        </fieldset>
+        <div class="row">
+          <label>Ålder
+            <input name="age" type="number" inputmode="numeric" min="10" max="110" required>
+          </label>
+          <label>Längd (cm)
+            <input name="height" type="text" inputmode="decimal" min="100" max="250" required>
+          </label>
+          <label>Vikt (kg)
+            <input name="weight" type="text" inputmode="decimal" min="30" max="300" step="0.1" required>
+          </label>
+        </div>
+        <label>Aktivitetsnivå
+          <select name="activity">
+            <option value="1.2">Stillasittande (lite eller ingen träning)</option>
+            <option value="1.375">Lätt aktiv (träning 1–3 dagar/vecka)</option>
+            <option value="1.55" selected>Måttligt aktiv (3–5 dagar/vecka)</option>
+            <option value="1.725">Mycket aktiv (6–7 dagar/vecka)</option>
+            <option value="1.9">Extremt aktiv (fysiskt jobb + träning)</option>
+          </select>
+        </label>
+        <label>Mål
+          <select name="goal">
+            <option value="lose">Gå ner i vikt</option>
+            <option value="maintain">Behålla vikten</option>
+            <option value="gain">Gå upp i vikt</option>
+          </select>
+        </label>
+        <p id="goal-result" class="result"></p>
+        <button type="submit" class="primary">Spara profil</button>
+      </form>
+
+      <h2>Vikt</h2>
+      <form id="weight-form" class="card row-form">
+        <input name="date" type="date" required>
+        <input name="kg" type="text" inputmode="decimal" min="30" max="300" step="0.1" placeholder="kg" required>
+        <button type="submit" class="primary">Spara</button>
+      </form>
+      <ul id="weight-list" class="list"></ul>
+    </section>
+  </main>
+
+  <!-- Flikfältet längst ner, som i en vanlig mobilapp -->
+  <nav class="tabbar">
+    <button type="button" data-view="view-today" class="active">Idag</button>
+    <button type="button" data-view="view-log">Logga</button>
+    <button type="button" data-view="view-profile">Profil</button>
+  </nav>
+
+  <!-- Skriptet laddas sist, när alla element ovan redan finns på sidan -->
+  <script src="app.js"></script>
+</body>
+</html>
